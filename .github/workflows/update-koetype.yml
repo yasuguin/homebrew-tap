@@ -1,0 +1,36 @@
+name: Update koetype cask
+
+# koetype の Release は Draft を手で公開するので、公開の event をこの repo では受け取れない。
+# 週 1 回と手動で最新の公開 Release を見て、版が変わっていたら cask を更新して main に push する。
+# 公開した直後に反映するなら、手動で起動する（gh workflow run update-koetype.yml -R yasuguin/homebrew-tap）。
+on:
+  workflow_dispatch:
+  schedule:
+    # 週 1 回（火曜の JST の朝）。毎時ちょうどを避ける。
+    - cron: "37 22 * * 1"
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update Casks/koetype.rb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/update-koetype.sh
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet; then
+            echo "koetype の版は変わっていません"
+            exit 0
+          fi
+          version=$(sed -n 's/^  version "\(.*\)"/\1/p' Casks/koetype.rb)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Brew cask update for koetype version ${version}"
+          git push
